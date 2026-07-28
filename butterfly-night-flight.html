@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Butterfly Night Flight</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700&family=Quicksand:wght@500;600&display=swap');
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: #05061a;
+    font-family: 'Quicksand', sans-serif;
+    overflow: hidden;
+    touch-action: manipulation;
+    user-select: none;
+  }
+
+  #stage {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #game-container {
+    position: relative;
+    width: 100%;
+    max-width: 480px;
+    height: 100vh;
+    max-height: 800px;
+    overflow: hidden;
+    box-shadow: 0 0 60px rgba(120, 100, 220, 0.15);
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(to bottom, #0b0e2e 0%, #171b45 45%, #1f1440 75%, #150c2e 100%);
+  }
+
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    text-align: center;
+    padding: 24px;
+    color: #f5f0dc;
+    background: rgba(5, 6, 26, 0.55);
+    backdrop-filter: blur(2px);
+  }
+
+  .hidden { display: none !important; }
+
+  .title {
+    font-family: 'Baloo 2', cursive;
+    font-size: clamp(28px, 8vw, 42px);
+    color: #ffe9b8;
+    margin: 0;
+    text-shadow: 0 0 18px rgba(255, 224, 150, 0.45), 0 2px 0 rgba(0,0,0,0.3);
+    letter-spacing: 0.5px;
+  }
+
+  .subtitle {
+    font-size: 15px;
+    color: #cfc8e8;
+    margin: -6px 0 6px;
+    max-width: 320px;
+    line-height: 1.5;
+  }
+
+  .diff-row {
+    display: flex;
+    gap: 10px;
+    margin: 6px 0 4px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  button {
+    font-family: 'Quicksand', sans-serif;
+    font-weight: 600;
+    font-size: 15px;
+    border-radius: 999px;
+    border: 1.5px solid rgba(255, 233, 184, 0.35);
+    background: rgba(255, 255, 255, 0.06);
+    color: #f5f0dc;
+    padding: 10px 20px;
+    cursor: pointer;
+    transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+  }
+
+  button:hover { background: rgba(255, 255, 255, 0.12); }
+  button:active { transform: scale(0.95); }
+
+  button.diff-btn.selected {
+    background: linear-gradient(135deg, #ff8fab, #c77dff);
+    color: #2a0e2e;
+    border-color: transparent;
+    box-shadow: 0 0 16px rgba(199, 125, 255, 0.5);
+  }
+
+  button.primary {
+    background: linear-gradient(135deg, #ffd97a, #ff8fab);
+    color: #3a1420;
+    border: none;
+    font-weight: 700;
+    padding: 12px 30px;
+    font-size: 17px;
+    box-shadow: 0 0 20px rgba(255, 217, 122, 0.35);
+  }
+
+  .hud {
+    position: absolute;
+    top: 14px;
+    left: 0;
+    right: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    font-family: 'Baloo 2', cursive;
+    font-size: 26px;
+    color: #ffe9b8;
+    text-shadow: 0 0 10px rgba(255, 224, 150, 0.5);
+    pointer-events: none;
+    z-index: 5;
+  }
+
+  .hud-star {
+    width: 22px;
+    height: 22px;
+    display: inline-block;
+  }
+
+  .best-tag {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    font-size: 12px;
+    color: #cfc8e8;
+    z-index: 5;
+    background: rgba(255,255,255,0.06);
+    padding: 4px 10px;
+    border-radius: 999px;
+  }
+
+  .stat-line {
+    display: flex;
+    gap: 20px;
+    justify-content: center;
+    margin: 4px 0 8px;
+    font-size: 15px;
+    color: #e8e2ff;
+  }
+
+  .stat-line b { color: #ffe9b8; font-size: 20px; display: block; }
+
+  .hint {
+    font-size: 13px;
+    color: #a79fd1;
+    margin-top: 2px;
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="game-container">
+    <canvas id="game"></canvas>
+
+    <div class="hud hidden" id="hud">
+      <svg class="hud-star" viewBox="0 0 24 24" fill="#ffd97a"><path d="M12 2l2.9 6.6L22 9.3l-5 4.9 1.2 7.1L12 17.8 5.8 21.3 7 14.2 2 9.3l7.1-.7z"/></svg>
+      <span id="score">0</span>
+    </div>
+    <div class="best-tag hidden" id="bestTag">best: 0</div>
+
+    <div class="overlay" id="startScreen">
+      <h1 class="title">Butterfly Night Flight</h1>
+      <p class="subtitle">Flutter through the moonlit sky and collect stars. Tap, click, or press space to flap.</p>
+      <div class="diff-row" id="diffRow">
+        <button class="diff-btn selected" data-diff="easy">Easy</button>
+        <button class="diff-btn" data-diff="medium">Medium</button>
+        <button class="diff-btn" data-diff="hard">Hard</button>
+      </div>
+      <button class="primary" id="startBtn">Start flying</button>
+    </div>
+
+    <div class="overlay hidden" id="gameOverScreen">
+      <h1 class="title">Grounded</h1>
+      <div class="stat-line">
+        <div><b id="finalScore">0</b>stars</div>
+        <div><b id="finalBest">0</b>best</div>
+      </div>
+      <div class="diff-row" id="diffRowEnd">
+        <button class="diff-btn" data-diff="easy">Easy</button>
+        <button class="diff-btn" data-diff="medium">Medium</button>
+        <button class="diff-btn" data-diff="hard">Hard</button>
+      </div>
+      <button class="primary" id="retryBtn">Fly again</button>
+      <p class="hint">Difficulty selected above applies to your next flight</p>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const container = document.getElementById('game-container');
+
+  let W, H, DPR;
+  function resize() {
+    const rect = container.getBoundingClientRect();
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = rect.width;
+    H = rect.height;
+    canvas.width = W * DPR;
+    canvas.height = H * DPR;
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  const DIFFS = {
+    easy:   { gap: 190, speed: 2.1, spawn: 130, gravity: 0.32, flap: -6.4, label: 'easy' },
+    medium: { gap: 155, speed: 2.7, spawn: 110, gravity: 0.38, flap: -7.0, label: 'medium' },
+    hard:   { gap: 122, speed: 3.4, spawn: 92,  gravity: 0.45, flap: -7.6, label: 'hard' }
+  };
+
+  let difficulty = 'easy';
+  let bestScores = { easy: 0, medium: 0, hard: 0 };
+
+  const startScreen = document.getElementById('startScreen');
+  const gameOverScreen = document.getElementById('gameOverScreen');
+  const hud = document.getElementById('hud');
+  const bestTag = document.getElementById('bestTag');
+  const scoreEl = document.getElementById('score');
+  const finalScoreEl = document.getElementById('finalScore');
+  const finalBestEl = document.getElementById('finalBest');
+
+  function setDiffButtons(rowId) {
+    const row = document.getElementById(rowId);
+    row.querySelectorAll('.diff-btn').forEach(btn => {
+      btn.classList.toggle('selected', btn.dataset.diff === difficulty);
+      btn.onclick = () => {
+        difficulty = btn.dataset.diff;
+        setDiffButtons('diffRow');
+        setDiffButtons('diffRowEnd');
+      };
+    });
+  }
+  setDiffButtons('diffRow');
+  setDiffButtons('diffRowEnd');
+
+  let state = 'menu';
+  let butterfly, obstacles, particles, stars, score, frame, moon;
+
+  function initStars() {
+    stars = [];
+    for (let i = 0; i < 60; i++) {
+      stars.push({
+        x: Math.random() * W,
+        y: Math.random() * H * 0.75,
+        r: Math.random() * 1.6 + 0.4,
+        phase: Math.random() * Math.PI * 2,
+        speed: Math.random() * 0.02 + 0.01
+      });
+    }
+    moon = { x: W * 0.78, y: H * 0.16, r: Math.min(W, H) * 0.09 };
+  }
+
+  function resetGame() {
+    const d = DIFFS[difficulty];
+    butterfly = {
+      x: W * 0.28,
+      y: H * 0.45,
+      vy: 0,
+      wingPhase: 0,
+      flapPulse: 0,
+      rot: 0
+    };
+    obstacles = [];
+    particles = [];
+    score = 0;
+    frame = 0;
+    initStars();
+  }
+
+  function spawnObstacle() {
+    const d = DIFFS[difficulty];
+    const margin = 60;
+    const gapCenter = margin + Math.random() * (H - margin * 2 - d.gap) + d.gap / 2;
+    obstacles.push({
+      x: W + 30,
+      w: 46,
+      gapCenter,
+      gap: d.gap,
+      passed: false,
+      sway: Math.random() * Math.PI * 2
+    });
+  }
+
+  function flap() {
+    if (state === 'menu' || state === 'gameover') return;
+    if (state !== 'playing') return;
+    const d = DIFFS[difficulty];
+    butterfly.vy = d.flap;
+    butterfly.flapPulse = 1;
+  }
+
+  function startGame() {
+    resetGame();
+    state = 'playing';
+    startScreen.classList.add('hidden');
+    gameOverScreen.classList.add('hidden');
+    hud.classList.remove('hidden');
+    bestTag.classList.remove('hidden');
+    bestTag.textContent = 'best: ' + bestScores[difficulty];
+    scoreEl.textContent = '0';
+  }
+
+  function endGame() {
+    state = 'gameover';
+    if (score > bestScores[difficulty]) bestScores[difficulty] = score;
+    finalScoreEl.textContent = score;
+    finalBestEl.textContent = bestScores[difficulty];
+    hud.classList.add('hidden');
+    bestTag.classList.add('hidden');
+    gameOverScreen.classList.remove('hidden');
+  }
+
+  document.getElementById('startBtn').addEventListener('click', startGame);
+  document.getElementById('retryBtn').addEventListener('click', startGame);
+
+  container.addEventListener('pointerdown', (e) => {
+    if (state === 'playing') { flap(); e.preventDefault(); }
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') {
+      e.preventDefault();
+      if (state === 'playing') flap();
+      else if (state === 'menu') startGame();
+      else if (state === 'gameover') startGame();
+    }
+  });
+
+  function drawMoon() {
+    ctx.save();
+    const grad = ctx.createRadialGradient(moon.x, moon.y, moon.r * 0.2, moon.x, moon.y, moon.r * 2.2);
+    grad.addColorStop(0, 'rgba(255, 247, 220, 0.35)');
+    grad.addColorStop(1, 'rgba(255, 247, 220, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(moon.x, moon.y, moon.r * 2.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#fdf3d8';
+    ctx.beginPath();
+    ctx.arc(moon.x, moon.y, moon.r, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = 'rgba(210, 190, 150, 0.25)';
+    ctx.beginPath();
+    ctx.arc(moon.x - moon.r * 0.3, moon.y - moon.r * 0.2, moon.r * 0.18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(moon.x + moon.r * 0.25, moon.y + moon.r * 0.3, moon.r * 0.12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawStars() {
+    stars.forEach(s => {
+      const tw = 0.5 + 0.5 * Math.sin(frame * s.speed + s.phase);
+      ctx.fillStyle = 'rgba(255, 250, 230, ' + (0.35 + tw * 0.5) + ')';
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r + tw * 0.6, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+
+  function drawObstacle(o) {
+    const d = DIFFS[difficulty];
+    const topH = o.gapCenter - o.gap / 2;
+    const botY = o.gapCenter + o.gap / 2;
+    const grad = ctx.createLinearGradient(o.x, 0, o.x + o.w, 0);
+    grad.addColorStop(0, '#241a3d');
+    grad.addColorStop(1, '#382a5c');
+    ctx.fillStyle = grad;
+
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(o.x, 0, o.w, topH, [0,0,8,8]) : ctx.rect(o.x, 0, o.w, topH);
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(o.x, botY, o.w, H - botY, [8,8,0,0]) : ctx.rect(o.x, botY, o.w, H - botY);
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(199, 125, 255, 0.25)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(o.x, topH);
+    ctx.lineTo(o.x + o.w, topH);
+    ctx.moveTo(o.x, botY);
+    ctx.lineTo(o.x + o.w, botY);
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffd97a';
+    const twinkle = 0.6 + 0.4 * Math.sin(frame * 0.08 + o.sway);
+    ctx.globalAlpha = twinkle;
+    ctx.beginPath();
+    ctx.arc(o.x + o.w / 2, topH - 6, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(o.x + o.w / 2, botY + 6, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+
+  function drawButterfly() {
+    const b = butterfly;
+    ctx.save();
+    ctx.translate(b.x, b.y);
+    ctx.rotate(b.rot);
+
+    const flapSpeed = 0.35 + b.flapPulse * 0.5;
+    b.wingPhase += flapSpeed;
+    const wingAngle = Math.sin(b.wingPhase) * (0.9 + b.flapPulse * 0.4);
+
+    const wingGrad1 = ctx.createLinearGradient(-16, -14, 16, 14);
+    wingGrad1.addColorStop(0, '#ff8fab');
+    wingGrad1.addColorStop(1, '#c77dff');
+
+    ctx.save();
+    ctx.rotate(-wingAngle - 0.15);
+    ctx.fillStyle = wingGrad1;
+    ctx.beginPath();
+    ctx.ellipse(-9, -6, 12, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    ctx.rotate(-wingAngle * 0.6 + 0.25);
+    ctx.fillStyle = 'rgba(199, 125, 255, 0.85)';
+    ctx.beginPath();
+    ctx.ellipse(-6, 6, 8, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    ctx.rotate(wingAngle + 0.15);
+    ctx.fillStyle = wingGrad1;
+    ctx.beginPath();
+    ctx.ellipse(9, -6, 12, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    ctx.rotate(wingAngle * 0.6 - 0.25);
+    ctx.fillStyle = 'rgba(199, 125, 255, 0.85)';
+    ctx.beginPath();
+    ctx.ellipse(6, 6, 8, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.fillStyle = '#3a1a4a';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 3, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#3a1a4a';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(-1.5, -8);
+    ctx.quadraticCurveTo(-6, -13, -8, -15);
+    ctx.moveTo(1.5, -8);
+    ctx.quadraticCurveTo(6, -13, 8, -15);
+    ctx.stroke();
+
+    ctx.restore();
+
+    if (b.flapPulse > 0) b.flapPulse -= 0.06;
+    if (b.flapPulse < 0) b.flapPulse = 0;
+  }
+
+  function drawParticles() {
+    particles.forEach(p => {
+      ctx.globalAlpha = p.life;
+      ctx.fillStyle = '#ffd97a';
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+  }
+
+  function spawnBurst(x, y) {
+    for (let i = 0; i < 10; i++) {
+      particles.push({
+        x, y,
+        vx: (Math.random() - 0.5) * 3,
+        vy: (Math.random() - 0.5) * 3,
+        r: Math.random() * 2 + 1,
+        life: 1
+      });
+    }
+  }
+
+  function checkCollision() {
+    const d = DIFFS[difficulty];
+    const b = butterfly;
+    const bx = b.x, by = b.y, br = 8;
+
+    if (by - br < 0 || by + br > H) return true;
+
+    for (const o of obstacles) {
+      if (bx + br > o.x && bx - br < o.x + o.w) {
+        const topH = o.gapCenter - o.gap / 2;
+        const botY = o.gapCenter + o.gap / 2;
+        if (by - br < topH || by + br > botY) return true;
+      }
+    }
+    return false;
+  }
+
+  function update() {
+    const d = DIFFS[difficulty];
+    frame++;
+
+    if (state === 'playing') {
+      butterfly.vy += d.gravity;
+      butterfly.vy = Math.min(butterfly.vy, 9);
+      butterfly.y += butterfly.vy;
+      butterfly.rot = Math.max(-0.5, Math.min(0.9, butterfly.vy * 0.06));
+
+      if (frame % d.spawn === 0) spawnObstacle();
+
+      obstacles.forEach(o => o.x -= d.speed);
+      obstacles = obstacles.filter(o => o.x + o.w > -10);
+
+      obstacles.forEach(o => {
+        if (!o.passed && o.x + o.w < butterfly.x) {
+          o.passed = true;
+          score++;
+          scoreEl.textContent = score;
+          spawnBurst(butterfly.x, butterfly.y);
+        }
+      });
+
+      if (checkCollision()) endGame();
+    }
+
+    particles.forEach(p => {
+      p.x += p.vx; p.y += p.vy; p.life -= 0.035;
+    });
+    particles = particles.filter(p => p.life > 0);
+  }
+
+  function render() {
+    ctx.clearRect(0, 0, W, H);
+    drawMoon();
+    drawStars();
+    if (state !== 'menu') obstacles.forEach(drawObstacle);
+    if (state !== 'menu') drawParticles();
+    if (state !== 'menu' || butterfly) drawButterfly();
+  }
+
+  function loop() {
+    update();
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  butterfly = { x: 0, y: 0, vy: 0, wingPhase: 0, flapPulse: 0, rot: 0 };
+  obstacles = [];
+  particles = [];
+  score = 0;
+  frame = 0;
+  initStars();
+  butterfly.x = W * 0.28;
+  butterfly.y = H * 0.45;
+
+  loop();
+})();
+</script>
+</body>
+</html>
